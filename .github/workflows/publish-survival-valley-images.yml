@@ -1,0 +1,37 @@
+name: Publish Survival Valley images
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  unpack-images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract image archive
+        run: |
+          python3 - <<'PY'
+          from zipfile import ZipFile
+          from pathlib import Path
+          archive = Path("SurvivalValley_GitHub_Images.zip")
+          with ZipFile(archive) as z:
+              images = [name for name in z.namelist() if name.startswith("SurvivalValley/") and name.lower().endswith(".png")]
+              if len(images) != 48:
+                  raise RuntimeError(f"Expected 48 PNGs, found {len(images)}")
+              for name in images:
+                  if ".." in Path(name).parts:
+                      raise RuntimeError("Unexpected path")
+                  z.extract(name, ".")
+          print(f"Extracted {len(images)} screenshots")
+          PY
+      - name: Commit extracted PNG files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add SurvivalValley/
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish 48 Survival Valley images"
+            git push
+          fi
